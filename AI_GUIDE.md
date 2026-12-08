@@ -3,11 +3,11 @@
 You are working on **Analyser**. File types here: .md x8, .py x2. This file tells you where things are and how work is done here, so you do not have to explore. **Every token and every minute counts.**
 
 ## Project in 10 lines  (FILL THIS IN - the single most valuable section)
-- What it is, who uses it, who owns it:
-- Main folders and what lives in each:
-- How to run it / build it / test it (exact commands):
-- How it is deployed (and what must never be pushed):
-- The 3 things that surprise newcomers:
+- What it is, who uses it, who owns it: offline Android call-log analyser (Kotlin + Compose), personal fun project, owner yourfriendy.
+- Main folders and what lives in each: `app/src/main/java/.../data` (call log + demo data), `analytics` (pure stats), `ui` (theme, Canvas charts, screens); `.github/workflows` (APK CI).
+- How to run it / build it / test it (exact commands): `gradle assembleDebug` (Gradle 8.7, JDK 17, SDK 34). No local Android SDK in the AI sandbox: CI is the compiler.
+- How it is deployed (and what must never be pushed): push to main -> Actions builds APK -> rolling release `latest`. Never push tokens or keystores.
+- The 3 things that surprise newcomers: only READ_CALL_LOG, no INTERNET (by design); all charts are hand-drawn Canvas, no chart lib; demo data mode works without permission.
 
 ## 0a. WORKING METHOD - do exactly like this (the loop every AI and person follows)
 1. **Plan first, in a file.** Big work gets a checklist plan in `docs/` (copy `docs/PLAN_TEMPLATE.md`). A new chat resumes from the plan: the first unchecked box is the next step. Tick it when done; add a Notes line and a log line.
@@ -32,13 +32,16 @@ You are working on **Analyser**. File types here: .md x8, .py x2. This file tell
 9. Whenever you add/rename/move/delete a file or add a feature, update `STRUCTURE.md` in the same change (`diff` lists new files not yet described; the pre-commit hook enforces it).
 10. Something cost you time? `learn "..." --ref file`. Work unfinished? `handoff "state"`. Done? one changelog line in section 7 + `check`.
 
-## 1. Architecture in 10 lines  (FILL IN)
--
+## 1. Architecture in 10 lines
+- CallLogRepository/DemoData -> List<CallEntry> -> analyse(calls, Period) -> Stats -> Overview/Trends/People screens (Charts.kt). AppRoot owns permission + tab/period state.
 
 ## 2. Router - "if the request is about X, go to Y"  (FILL IN, one row per feature/area)
 | The request is about | Start in (files) | Symbols to search |
 |---|---|---|
-| example: login / sessions | `src/auth/session.ts` | `createSession`, `refreshToken` |
+| stats, insights, persona | `analytics/Analytics.kt` | `analyse`, `Stats` |
+| charts | `ui/Charts.kt` | `DonutChart`, `BarChart`, `TrendChart`, `HeatMap` |
+| screens / tabs | `ui/Screens.kt`, `ui/AppRoot.kt` | `OverviewScreen`, `Dashboard` |
+| reading the call log | `data/CallLogRepository.kt` | `load` |
 
 ## 3. Commands
 | What | Command |
@@ -69,19 +72,21 @@ You are working on **Analyser**. File types here: .md x8, .py x2. This file tell
 
 ## 7. State and changelog (newest last; keep it to ~25 lines, merge old ones)
 - Analyser brain installed.
+- 2026-12-08 Compose app + CI APK workflow added (docs/APP_PLAN.md).
 
 ## 8. Auto-generated map (do not edit)
 <!-- AUTO:START (rewritten by `python3 brain/brain.py index`; keep this block small) -->
-_2026-12-08: 29 files, 1,885 lines, 0 symbols. Biggest areas:_
+_2026-12-08: 50 files, 3,282 lines, 22 symbols. Biggest areas:_
 
 | Area | Files | Lines |
 |---|---:|---:|
 | `brain` | 7 | 1,501 |
-| `(root)` | 12 | 192 |
+| `app` | 16 | 1,256 |
+| `(root)` | 15 | 280 |
 | `.claude` | 3 | 91 |
-| `docs` | 3 | 50 |
+| `docs` | 4 | 68 |
+| `.github` | 2 | 48 |
 | `.cursor` | 1 | 17 |
-| `.github` | 1 | 13 |
 | `.windsurf` | 1 | 13 |
 | `.githooks` | 1 | 8 |
 <!-- AUTO:END -->
