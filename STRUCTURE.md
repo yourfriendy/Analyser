@@ -38,3 +38,11 @@ Rule: add/rename/move/delete a file => update this file in the same change. Do n
 - `app/src/main/java/com/yourfriendy/analyser/ui/UpdateUi.kt` — update banner (check/download/install states) with animated visibility
 - `app/src/main/java/com/yourfriendy/analyser/update/Updater.kt` — checks GitHub 'latest' release, downloads APK, launches installer
 - `app/src/main/res/xml/file_paths.xml` — FileProvider path for downloaded update APK
+### Added 2026-12-08 (WhatsApp analyser)
+- `app/src/main/java/com/yourfriendy/analyser/chat/ChatParser.kt` — parses WhatsApp export text (Android/iOS, 12h/24h, day/month-first) into messages
+- `app/src/main/java/com/yourfriendy/analyser/chat/ChatAnalytics.kt` — per-person stats, reply times, starters, hour/weekday/heatmap, words, emojis, streak, insights
+- `app/src/main/java/com/yourfriendy/analyser/chat/ChatImport.kt` — reads .txt/.zip from a Uri; SharedChat holds a file received from the share sheet
+- `app/src/main/java/com/yourfriendy/analyser/chat/DemoChat.kt` — fake group chat in export format for the demo button
+- `app/src/main/java/com/yourfriendy/analyser/ui/ChatScreens.kt` — Chats tab, standalone chat screen, ChatController, result cards and charts
+- `app/src/test/java/com/yourfriendy/analyser/chat/ChatParserTest.kt` — JUnit tests for parser and analytics
+- `docs/WHATSAPP_PLAN.md` — PLAN: WhatsApp chat & group analyser

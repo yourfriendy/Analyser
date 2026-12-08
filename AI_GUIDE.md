@@ -74,18 +74,19 @@ You are working on **Analyser**. File types here: .md x8, .py x2. This file tell
 - Analyser brain installed.
 - 2026-12-08 Compose app + CI APK workflow added (docs/APP_PLAN.md).
 - 2026-12-08 Signed release builds (R8), in-app updater via `latest` release, staggered/tab/phase animations, off-main-thread stats.
+- 2026-12-08 WhatsApp chat & group analyser: Chats tab, share-sheet import, parser + stats + unit tests (docs/WHATSAPP_PLAN.md).
 
 ## 8. Auto-generated map (do not edit)
 <!-- AUTO:START (rewritten by `python3 brain/brain.py index`; keep this block small) -->
-_2026-12-08: 55 files, 3,779 lines, 41 symbols. Biggest areas:_
+_2026-12-08: 62 files, 4,688 lines, 77 symbols. Biggest areas:_
 
 | Area | Files | Lines |
 |---|---:|---:|
-| `app` | 21 | 1,731 |
+| `app` | 27 | 2,593 |
 | `brain` | 7 | 1,501 |
-| `(root)` | 15 | 288 |
+| `(root)` | 15 | 316 |
 | `.claude` | 3 | 91 |
-| `docs` | 4 | 68 |
+| `docs` | 5 | 87 |
 | `.github` | 2 | 62 |
 | `.cursor` | 1 | 17 |
 | `.windsurf` | 1 | 13 |
