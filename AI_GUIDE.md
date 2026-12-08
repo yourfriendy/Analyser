@@ -7,7 +7,7 @@ You are working on **Analyser**. File types here: .md x8, .py x2. This file tell
 - Main folders and what lives in each: `app/src/main/java/.../data` (call log + demo data), `analytics` (pure stats), `ui` (theme, Canvas charts, screens); `.github/workflows` (APK CI).
 - How to run it / build it / test it (exact commands): `gradle assembleDebug` (Gradle 8.7, JDK 17, SDK 34). No local Android SDK in the AI sandbox: CI is the compiler.
 - How it is deployed (and what must never be pushed): push to main -> Actions builds APK -> rolling release `latest`. Never push tokens or keystores.
-- The 3 things that surprise newcomers: only READ_CALL_LOG, no INTERNET (by design); all charts are hand-drawn Canvas, no chart lib; demo data mode works without permission.
+- The 3 things that surprise newcomers: call data never leaves the phone; INTERNET is used only by update/Updater.kt (GitHub Releases); release APK is signed with the key in GitHub secrets (KEYSTORE_B64 etc.) - never regenerate it or updates break; all charts are hand-drawn Canvas, no chart lib; demo data mode works without permission.
 
 ## 0a. WORKING METHOD - do exactly like this (the loop every AI and person follows)
 1. **Plan first, in a file.** Big work gets a checklist plan in `docs/` (copy `docs/PLAN_TEMPLATE.md`). A new chat resumes from the plan: the first unchecked box is the next step. Tick it when done; add a Notes line and a log line.
@@ -73,19 +73,20 @@ You are working on **Analyser**. File types here: .md x8, .py x2. This file tell
 ## 7. State and changelog (newest last; keep it to ~25 lines, merge old ones)
 - Analyser brain installed.
 - 2026-12-08 Compose app + CI APK workflow added (docs/APP_PLAN.md).
+- 2026-12-08 Signed release builds (R8), in-app updater via `latest` release, staggered/tab/phase animations, off-main-thread stats.
 
 ## 8. Auto-generated map (do not edit)
 <!-- AUTO:START (rewritten by `python3 brain/brain.py index`; keep this block small) -->
-_2026-12-08: 50 files, 3,282 lines, 22 symbols. Biggest areas:_
+_2026-12-08: 55 files, 3,779 lines, 41 symbols. Biggest areas:_
 
 | Area | Files | Lines |
 |---|---:|---:|
+| `app` | 21 | 1,731 |
 | `brain` | 7 | 1,501 |
-| `app` | 16 | 1,256 |
-| `(root)` | 15 | 280 |
+| `(root)` | 15 | 288 |
 | `.claude` | 3 | 91 |
 | `docs` | 4 | 68 |
-| `.github` | 2 | 48 |
+| `.github` | 2 | 62 |
 | `.cursor` | 1 | 17 |
 | `.windsurf` | 1 | 13 |
 | `.githooks` | 1 | 8 |

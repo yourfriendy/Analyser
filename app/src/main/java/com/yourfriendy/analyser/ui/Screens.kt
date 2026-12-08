@@ -1,7 +1,13 @@
 package com.yourfriendy.analyser.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,14 +57,14 @@ private val DATE_FMT = DateTimeFormatter.ofPattern("MMM d")
 private val ListPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)
 
 @Composable
-fun OverviewScreen(s: Stats, period: Period, modifier: Modifier = Modifier) {
-    val trend = bucketDays(s.perDay, 30) { it.calls.toDouble() }
+fun OverviewScreen(s: Stats, period: Period, modifier: Modifier = Modifier, footer: @Composable () -> Unit = {}) {
+    val trend = remember(s) { bucketDays(s.perDay, 30) { it.calls.toDouble() } }
     LazyColumn(modifier, contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { Hero(s, period) }
-        item { BreakdownCard(s) }
-        item { StatGrid(s) }
+        item { Box(Modifier.staggerIn(0)) { Hero(s, period) } }
+        item { Box(Modifier.staggerIn(1)) { BreakdownCard(s) } }
+        item { Box(Modifier.staggerIn(2)) { StatGrid(s) } }
         item {
-            GlassCard {
+            GlassCard(Modifier.staggerIn(3)) {
                 SectionTitle("Calls over time", "${trend.start.format(DATE_FMT)} - ${trend.end.format(DATE_FMT)}")
                 TrendChart(
                     trend.values, Palette.Violet,
@@ -67,14 +73,15 @@ fun OverviewScreen(s: Stats, period: Period, modifier: Modifier = Modifier) {
             }
         }
         item { SectionTitle("Insights", modifier = Modifier.padding(top = 6.dp)) }
-        items(s.insights) { InsightRow(it) }
+        itemsIndexed(s.insights) { i, ins -> Box(Modifier.staggerIn(4 + i)) { InsightRow(ins) } }
+        item { footer() }
     }
 }
 
 @Composable
 private fun Hero(s: Stats, period: Period) {
     val shown = remember { Animatable(0f) }
-    LaunchedEffect(s.total) { shown.animateTo(s.total.toFloat(), tween(900)) }
+    LaunchedEffect(s.total) { shown.animateTo(s.total.toFloat(), tween(1100, easing = FastOutSlowInEasing)) }
     val shape = RoundedCornerShape(28.dp)
     Box(
         Modifier.fillMaxWidth().clip(shape)
@@ -174,26 +181,26 @@ private fun InsightRow(i: Insight) {
 
 @Composable
 fun TrendsScreen(s: Stats, modifier: Modifier = Modifier) {
-    val calls = bucketDays(s.perDay, 30) { it.calls.toDouble() }
-    val talk = bucketDays(s.perDay, 30) { it.seconds / 60.0 }
+    val calls = remember(s) { bucketDays(s.perDay, 30) { it.calls.toDouble() } }
+    val talk = remember(s) { bucketDays(s.perDay, 30) { it.seconds / 60.0 } }
     val range = listOf(calls.start.format(DATE_FMT), calls.end.format(DATE_FMT))
     val hourMax = s.byHour.indices.maxByOrNull { s.byHour[it] } ?: -1
     val dayMax = s.byWeekday.indices.maxByOrNull { s.byWeekday[it] } ?: -1
     LazyColumn(modifier, contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            GlassCard {
+            GlassCard(Modifier.staggerIn(0)) {
                 SectionTitle("Daily calls", "Taller bar = busier day")
                 BarChart(calls.values, Palette.Outgoing, labels = range, highlight = calls.values.indices.maxByOrNull { calls.values[it] } ?: -1)
             }
         }
         item {
-            GlassCard {
+            GlassCard(Modifier.staggerIn(1)) {
                 SectionTitle("Talk time", "Minutes on the phone")
                 BarChart(talk.values, Palette.Incoming, labels = range)
             }
         }
         item {
-            GlassCard {
+            GlassCard(Modifier.staggerIn(2)) {
                 SectionTitle("Time of day", "When the phone rings")
                 BarChart(
                     s.byHour.map { it.toFloat() }, Palette.Violet, height = 130.dp, highlight = hourMax,
@@ -202,7 +209,7 @@ fun TrendsScreen(s: Stats, modifier: Modifier = Modifier) {
             }
         }
         item {
-            GlassCard {
+            GlassCard(Modifier.staggerIn(3)) {
                 SectionTitle("Day of week")
                 BarChart(
                     s.byWeekday.map { it.toFloat() }, Palette.Pink, highlight = dayMax,
@@ -211,7 +218,7 @@ fun TrendsScreen(s: Stats, modifier: Modifier = Modifier) {
             }
         }
         item {
-            GlassCard {
+            GlassCard(Modifier.staggerIn(4)) {
                 SectionTitle("Weekly heatmap", "Brighter = more calls")
                 HeatMap(s.heat, Palette.Cyan, rowLabels = WEEKDAYS_SHORT)
             }
@@ -219,6 +226,7 @@ fun TrendsScreen(s: Stats, modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PeopleScreen(s: Stats, modifier: Modifier = Modifier) {
     var sort by rememberSaveable { mutableIntStateOf(0) }
@@ -236,8 +244,10 @@ fun PeopleScreen(s: Stats, modifier: Modifier = Modifier) {
                 }
             }
         }
-        items(list.size) { idx ->
-            ContactRow(idx + 1, list[idx], metric(sort, list[idx]).toFloat() / maxV, sort)
+        itemsIndexed(list, key = { _, c -> c.key }) { idx, c ->
+            Box(Modifier.animateItemPlacement(tween(400, easing = FastOutSlowInEasing)).staggerIn(idx)) {
+                ContactRow(idx + 1, c, metric(sort, c).toFloat() / maxV, sort)
+            }
         }
     }
 }
@@ -250,14 +260,15 @@ private fun metric(sort: Int, c: ContactStat): Long = when (sort) {
 
 @Composable
 fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
-    val bg = if (selected) Palette.Violet.copy(alpha = 0.35f) else Palette.Card
+    val bg by animateColorAsState(if (selected) Palette.Violet.copy(alpha = 0.45f) else Palette.Card, tween(250), label = "pillBg")
+    val fg by animateColorAsState(if (selected) Color.White else Palette.Muted, tween(250), label = "pillFg")
     Box(
         Modifier.clip(RoundedCornerShape(50)).background(bg).clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Text(
             text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-            color = if (selected) Color.White else Palette.Muted,
+            color = fg,
         )
     }
 }
@@ -289,8 +300,11 @@ private fun ContactRow(rank: Int, c: ContactStat, frac: Float, sort: Int) {
         }
         Spacer(Modifier.height(10.dp))
         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x14FFFFFF))) {
+            val grow = remember { Animatable(0f) }
+            LaunchedEffect(frac) { grow.animateTo(frac.coerceIn(0.03f, 1f), tween(700, easing = FastOutSlowInEasing)) }
             Box(
-                Modifier.fillMaxWidth(frac.coerceIn(0.03f, 1f)).fillMaxHeight()
+                Modifier.fillMaxWidth().fillMaxHeight()
+                    .graphicsLayer { scaleX = grow.value; transformOrigin = TransformOrigin(0f, 0.5f) }
                     .background(Brush.horizontalGradient(listOf(accent, accent.copy(alpha = 0.5f))))
             )
         }

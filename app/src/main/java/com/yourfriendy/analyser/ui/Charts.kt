@@ -1,6 +1,8 @@
 package com.yourfriendy.analyser.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -35,14 +37,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.max
 
+/**
+ * Charts read the animation value only inside the draw lambda, so each frame
+ * invalidates drawing only (no recomposition) which keeps them smooth.
+ */
 @Composable
-private fun rememberReveal(key: Any): Float {
+private fun rememberReveal(key: Any, ms: Int = 1000): Animatable<Float, AnimationVector1D> {
     val anim = remember { Animatable(0f) }
     LaunchedEffect(key) {
         anim.snapTo(0f)
-        anim.animateTo(1f, tween(800))
+        anim.animateTo(1f, tween(ms, easing = FastOutSlowInEasing))
     }
-    return anim.value
+    return anim
 }
 
 @Composable
@@ -56,6 +62,7 @@ fun DonutChart(
     val total = slices.sumOf { it.first.toDouble() }.toFloat()
     Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
+            val r = reveal.value
             val stroke = size.minDimension * 0.14f
             val d = size.minDimension - stroke
             val topLeft = Offset((size.width - d) / 2f, (size.height - d) / 2f)
@@ -71,7 +78,7 @@ fun DonutChart(
                     val gap = if (full > 6f) 3f else 0f
                     drawArc(
                         color = c, startAngle = start + gap / 2f,
-                        sweepAngle = (full - gap) * reveal, useCenter = false,
+                        sweepAngle = (full - gap) * r, useCenter = false,
                         topLeft = topLeft, size = arcSize,
                         style = Stroke(stroke, cap = StrokeCap.Butt),
                     )
@@ -101,15 +108,17 @@ fun BarChart(
         Canvas(Modifier.fillMaxWidth().height(height)) {
             val n = values.size
             if (n == 0) return@Canvas
+            val r = reveal.value
             val gap = size.width * 0.012f
             val bw = (size.width - gap * (n - 1)) / n
+            val strong = Brush.verticalGradient(listOf(color, color.copy(alpha = 0.45f)))
+            val soft = Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), color.copy(alpha = 0.15f)))
+            val spread = 6f
             values.forEachIndexed { i, v ->
-                val h = max(v / maxV * size.height * reveal, 3f)
-                val c = if (highlight < 0 || i == highlight) color else color.copy(alpha = 0.35f)
+                val p = ((r * (n + spread) - i) / spread).coerceIn(0f, 1f)
+                val h = max(v / maxV * size.height * p, 3f)
                 drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(c, c.copy(alpha = 0.5f)), startY = size.height - h, endY = size.height,
-                    ),
+                    brush = if (highlight < 0 || i == highlight) strong else soft,
                     topLeft = Offset(i * (bw + gap), size.height - h),
                     size = Size(bw, h),
                     cornerRadius = CornerRadius(bw / 3f, bw / 3f),
@@ -147,11 +156,12 @@ fun TrendChart(
     height: Dp = 150.dp,
     labels: List<String> = emptyList(),
 ) {
-    val reveal = rememberReveal(values)
+    val reveal = rememberReveal(values, 1200)
     val vals = if (values.size >= 2) values else List(2) { values.firstOrNull() ?: 0f }
     val maxV = max(vals.maxOrNull() ?: 0f, 1f)
     Column(modifier) {
         Canvas(Modifier.fillMaxWidth().height(height)) {
+            val r = reveal.value
             val w = size.width
             val h = size.height
             for (i in 0..3) {
@@ -160,7 +170,7 @@ fun TrendChart(
             }
             val stepX = w / (vals.size - 1)
             val pts = vals.mapIndexed { i, v ->
-                Offset(i * stepX, h * 0.94f - v / maxV * h * 0.82f * reveal)
+                Offset(i * stepX, h * 0.94f - v / maxV * h * 0.82f * r)
             }
             val line = Path()
             line.moveTo(pts[0].x, pts[0].y)
@@ -187,7 +197,7 @@ fun TrendChart(
 
 @Composable
 fun HeatMap(grid: IntArray, color: Color, rowLabels: List<String>, modifier: Modifier = Modifier) {
-    val reveal = rememberReveal(grid.sum())
+    val reveal = rememberReveal(grid.sum(), 1400)
     val maxV = max(grid.maxOrNull() ?: 0, 1)
     val rowH = 20.dp
     Column(modifier) {
@@ -200,18 +210,23 @@ fun HeatMap(grid: IntArray, color: Color, rowLabels: List<String>, modifier: Mod
                 }
             }
             Canvas(Modifier.fillMaxWidth().height(rowH * 7)) {
+                val rv = reveal.value
                 val gap = 2.dp.toPx()
                 val cw = (size.width - gap * 23) / 24f
                 val ch = size.height / 7f - gap
-                for (r in 0 until 7) for (c in 0 until 24) {
-                    val v = grid[r * 24 + c]
-                    val a = (0.06f + 0.94f * v / maxV) * reveal
-                    drawRoundRect(
-                        color.copy(alpha = a.coerceIn(0.04f, 1f)),
-                        topLeft = Offset(c * (cw + gap), r * (ch + gap) + gap / 2f),
-                        size = Size(cw, ch),
-                        cornerRadius = CornerRadius(3.dp.toPx()),
-                    )
+                val corner = CornerRadius(3.dp.toPx())
+                for (c in 0 until 24) {
+                    val p = ((rv * 32f - c) / 8f).coerceIn(0f, 1f)
+                    for (r in 0 until 7) {
+                        val v = grid[r * 24 + c]
+                        val a = ((0.06f + 0.94f * v / maxV) * p).coerceIn(0.03f, 1f)
+                        drawRoundRect(
+                            color.copy(alpha = a),
+                            topLeft = Offset(c * (cw + gap), r * (ch + gap) + gap / 2f),
+                            size = Size(cw, ch),
+                            cornerRadius = corner,
+                        )
+                    }
                 }
             }
         }

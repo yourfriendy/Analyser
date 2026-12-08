@@ -31,3 +31,10 @@ Rule: add/rename/move/delete a file => update this file in the same change. Do n
 - `docs/APP_PLAN.md` — PLAN: Call Analyser Android app
 - `gradle.properties` — Gradle and AndroidX flags
 - `settings.gradle.kts` — Gradle repositories and module list
+
+### Added 2026-12-08 (replace every "describe me")
+- `app/proguard-rules.pro` — Compose and AndroidX ship their own consumer rules; nothing extra needed.
+- `app/src/main/java/com/yourfriendy/analyser/ui/Motion.kt` — Fade + rise entrance, staggered by [index]. Animation is applied in the layer phase (no recomposition).
+- `app/src/main/java/com/yourfriendy/analyser/ui/UpdateUi.kt` — update banner (check/download/install states) with animated visibility
+- `app/src/main/java/com/yourfriendy/analyser/update/Updater.kt` — checks GitHub 'latest' release, downloads APK, launches installer
+- `app/src/main/res/xml/file_paths.xml` — FileProvider path for downloaded update APK

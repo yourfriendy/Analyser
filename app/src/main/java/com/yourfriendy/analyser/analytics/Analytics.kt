@@ -18,6 +18,7 @@ enum class Period(val label: String, val days: Int?, val phrase: String) {
 data class DayCount(val date: LocalDate, val calls: Int, val seconds: Long)
 
 data class ContactStat(
+    val key: String,
     val label: String,
     val calls: Int,
     val seconds: Long,
@@ -58,7 +59,7 @@ fun bucketDays(days: List<DayCount>, maxBars: Int, pick: (DayCount) -> Double): 
     return Bucketed(values, days.first().date, days.last().date)
 }
 
-private class Acc(var label: String) {
+private class Acc(val key: String, var label: String) {
     var calls = 0
     var seconds = 0L
     var missed = 0
@@ -85,7 +86,7 @@ fun analyse(
     val contacts = HashMap<String, Acc>()
 
     for (c in calls) {
-        val acc = contacts.getOrPut(c.key) { Acc(c.label) }
+        val acc = contacts.getOrPut(c.key) { Acc(c.key, c.label) }
         if (!c.name.isNullOrBlank()) acc.label = c.name
         acc.calls++
         acc.seconds += c.duration
@@ -128,7 +129,7 @@ fun analyse(
     val avg = if (answered > 0) talk / answered else 0L
     val perDayAvg = total / days.size.coerceAtLeast(1).toFloat()
     val contactList = contacts.values
-        .map { ContactStat(it.label, it.calls, it.seconds, it.missed, it.incoming, it.outgoing) }
+        .map { ContactStat(it.key, it.label, it.calls, it.seconds, it.missed, it.incoming, it.outgoing) }
         .sortedByDescending { it.calls }
 
     val missRate = if (inc + miss > 0) miss * 100f / (inc + miss) else 0f
