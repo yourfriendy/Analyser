@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -43,6 +44,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
@@ -86,6 +88,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.yourfriendy.analyser.analytics.Period
 import com.yourfriendy.analyser.analytics.Stats
 import com.yourfriendy.analyser.analytics.analyse
+import com.yourfriendy.analyser.chat.SharedChat
 import com.yourfriendy.analyser.data.CallEntry
 import com.yourfriendy.analyser.data.CallLogRepository
 import com.yourfriendy.analyser.data.DemoData
@@ -99,7 +102,7 @@ import kotlinx.coroutines.withContext
 private fun granted(c: Context) =
     ContextCompat.checkSelfPermission(c, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
 
-private enum class Phase { WELCOME, LOADING, DASHBOARD }
+private enum class Phase { WELCOME, LOADING, DASHBOARD, CHAT }
 
 private class LastCalls { var value: List<CallEntry> = emptyList() }
 
@@ -112,6 +115,8 @@ fun AppRoot() {
     var demo by rememberSaveable { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var calls by remember { mutableStateOf<List<CallEntry>?>(null) }
+    val chat = remember { ChatController() }
+    var chatOnly by rememberSaveable { mutableStateOf(false) }
     var upd by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
     val (curCode, curName) = remember { Updater.installedVersion(context) }
 
@@ -165,6 +170,15 @@ fun AppRoot() {
         }
     }
     LaunchedEffect(Unit) { check(false) }
+    LaunchedEffect(SharedChat.uri) {
+        val u = SharedChat.uri
+        if (u != null) {
+            SharedChat.uri = null
+            chatOnly = true
+            chat.importUri(context, u)
+        }
+    }
+    BackHandler(enabled = chatOnly) { chatOnly = false }
 
     val actions = UpdateActions(
         onDownload = { (upd as? UpdateState.Available)?.let { download(it.info) } },
@@ -176,6 +190,7 @@ fun AppRoot() {
     val last = remember { LastCalls() }
     calls?.let { last.value = it }
     val phase = when {
+        chatOnly -> Phase.CHAT
         !hasPerm && !demo -> Phase.WELCOME
         calls == null -> Phase.LOADING
         else -> Phase.DASHBOARD
@@ -196,17 +211,19 @@ fun AppRoot() {
                     denied = denied,
                     onGrant = { launcher.launch(Manifest.permission.READ_CALL_LOG) },
                     onDemo = { demo = true },
+                    onChat = { chatOnly = true },
                     onSettings = {
                         context.startActivity(
                             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
                         )
                     },
                 )
+                Phase.CHAT -> ChatStandalone(chat, onBack = { chatOnly = false })
                 Phase.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Palette.Violet)
                 }
                 Phase.DASHBOARD -> Dashboard(
-                    calls = last.value, demo = demo, versionName = curName, upd = upd, actions = actions,
+                    calls = last.value, chat = chat, demo = demo, versionName = curName, upd = upd, actions = actions,
                     onExitDemo = { demo = false; calls = null },
                     onRefresh = { reload++ },
                     onCheckUpdate = { check(true) },
@@ -238,7 +255,7 @@ private fun Backdrop() {
 }
 
 @Composable
-private fun Welcome(denied: Boolean, onGrant: () -> Unit, onDemo: () -> Unit, onSettings: () -> Unit) {
+private fun Welcome(denied: Boolean, onGrant: () -> Unit, onDemo: () -> Unit, onChat: () -> Unit, onSettings: () -> Unit) {
     val pop = remember { Animatable(0f) }
     LaunchedEffect(Unit) { pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
     val pulse = rememberInfiniteTransition(label = "pulse")
@@ -288,12 +305,14 @@ private fun Welcome(denied: Boolean, onGrant: () -> Unit, onDemo: () -> Unit, on
             colors = ButtonDefaults.buttonColors(containerColor = Palette.Violet, contentColor = Color.White),
         ) { Text("Allow call log access", fontWeight = FontWeight.Bold) }
         TextButton(onClick = onDemo, modifier = Modifier.staggerIn(5)) { Text("Try with demo data", color = Palette.Cyan) }
+        TextButton(onClick = onChat, modifier = Modifier.staggerIn(6)) { Text("💬  Analyse a WhatsApp chat or group", color = Palette.Cyan) }
     }
 }
 
 @Composable
 private fun Dashboard(
     calls: List<CallEntry>,
+    chat: ChatController,
     demo: Boolean,
     versionName: String,
     upd: UpdateState,
@@ -310,7 +329,7 @@ private fun Dashboard(
     LaunchedEffect(calls, period) {
         stats = withContext(Dispatchers.Default) { analyse(calls, period) }
     }
-    val tabs = listOf("Overview" to Icons.Filled.Home, "Trends" to Icons.Filled.DateRange, "People" to Icons.Filled.Person)
+    val tabs = listOf("Overview" to Icons.Filled.Home, "Trends" to Icons.Filled.DateRange, "People" to Icons.Filled.Person, "Chats" to Icons.Filled.Email)
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -344,15 +363,15 @@ private fun Dashboard(
                 else IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, "Refresh", tint = Palette.Muted) }
             }
             UpdateBanner(upd, actions)
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tab != 3) Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Period.values().forEachIndexed { i, p -> Pill(p.label, i == periodIdx) { periodIdx = i } }
             }
             val s = stats
-            if (s == null) {
+            if (tab != 3 && s == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Palette.Violet)
                 }
-            } else if (s.total == 0) {
+            } else if (tab != 3 && s != null && s.total == 0) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("No calls in this period", color = Palette.Muted)
                 }
@@ -367,14 +386,15 @@ private fun Dashboard(
                     label = "tab",
                 ) { t ->
                     when (t) {
-                        0 -> OverviewScreen(s, period, Modifier.fillMaxSize()) {
+                        0 -> if (s != null) OverviewScreen(s, period, Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                 Text("v$versionName", color = Palette.Muted, fontSize = 12.sp)
                                 TextButton(onClick = onCheckUpdate) { Text("Check for updates", color = Palette.Cyan, fontSize = 12.sp) }
                             }
                         }
-                        1 -> TrendsScreen(s, Modifier.fillMaxSize())
-                        else -> PeopleScreen(s, Modifier.fillMaxSize())
+                        1 -> if (s != null) TrendsScreen(s, Modifier.fillMaxSize())
+                        3 -> ChatTab(chat, Modifier.fillMaxSize())
+                        else -> if (s != null) PeopleScreen(s, Modifier.fillMaxSize())
                     }
                 }
             }
